@@ -3207,3 +3207,88 @@ five and exceeding it is itself RED; the marker is reserved for deliberate histo
 restatement, never for a checker false positive. The plan's own answer to its third open
 question directs a false positive to be fixed in the grammar with a scenario, which is what this
 entry defers.
+
+## Discovered at the Phase 4 wave 4 gate (2026-09-01)
+
+### The six `RunsRepository` read queries are executed by no test in any suite
+
+**Source:** the wave 4 gate validator, finding F1. Four mutations to
+`platform/api/src/runs/runs.repository.ts` survived the whole repository green: deleting
+`where: { runId }` from `listDecisions`, deleting it from `listModelCallMetrics`, dropping the
+`id` tie-break from the shared created-at ordering, and reversing that ordering to descending.
+Each left 203/203 tests passing, `pnpm typecheck`, `pnpm check:boundaries` and
+`pnpm check:integrity` all green.
+
+The first two are the ones that matter. An unscoped `listDecisions` returns every `Decision` row
+in the database for every run; an unscoped `listModelCallMetrics` aggregates the whole
+`ModelCall` table into one run's roll-up. Under every gate this repository has, a whole-table
+read is indistinguishable from a run-scoped one.
+
+The coverage does not exist rather than being weak. `runs.service.spec.ts` builds a fake
+repository that performs the filtering itself, so the service tests prove the service passes the
+right key, not that the query carries a `WHERE`. `runs.repository.spec.ts` covers only the pure
+`to*Record` mappers. Nothing under `platform/api/test/` names `RunsRepository` or any of its list
+methods at all.
+
+Related, and the reason this is filed rather than fixed in place: the `p4.read-model` handoff
+records "a run's own decisions only" as verified evidence. That line verifies the service; it
+does not verify the query, and the distinction is exactly what the surviving mutants expose.
+
+**Why deferred:** the code is correct as written — no defect was reproduced, only an inability to
+prove one absent. Closing it needs a test that reaches real Postgres, which means writing inside
+`platform/api/test/**`, a surface `p7.e2e` already owns. Cutting a second owner for the same
+directory is the packet-collision shape `pnpm check:probes` exists to prevent.
+
+**Trigger:** `p7.e2e`, which should add per-query run-scoping and ordering coverage for all six
+list methods, with the four mutants above as its acceptance evidence — a test that does not kill
+them has not closed this entry. **Worth doing sooner if:** a second tenant or a second run's data
+ever becomes reachable through the same endpoints, at which point an unscoped read stops being a
+correctness bug and becomes a disclosure one. **Ruled out:** adding the coverage to
+`runs.service.spec.ts`, which is where the illusion of coverage came from in the first place.
+
+### The four read-model view schemas have no negative fixture, and `.optional()` is pinned only by a downstream lane's typecheck
+
+**Source:** the wave 4 gate validator, finding F2. `p4.read-model` added 154 lines of new schema
+to `platform/shared/read/run-view.ts` and zero lines to
+`platform/shared/test/read/run-view.spec.ts`, on a change class the activation rules treat as
+contract and risk-high.
+
+`DecisionViewSchema`, `ModelCallViewSchema`, `ToolCallViewSchema` and `ErrorViewSchema` are
+exercised only by a happy-path `safeParse` of a real API response. Nothing asserts that any of
+them rejects anything, which is the inverted-fixture order `CLAUDE.md` calls out under
+`## Product claims`: the negative fixtures come before the positive path.
+
+The collection fields are the sharper half. Changing all four from `.optional()` to
+`.default([])` — a deliberate, documented decision carrying nine lines of rationale and a handoff
+assumption — leaves `@lengentic/shared` 97/97, `@lengentic/api` 203/203 and
+`@lengentic/dashboard` 55/55 all green. Only `pnpm typecheck` objects, and it objects through two
+dashboard **fixture** files plus one spec owned by a different packet. The semantics survive on
+a downstream consumer's test data, not on their own contract's tests.
+
+**Why deferred:** the schemas are correct and the wire contract is right; this is missing proof,
+not a wrong shape. **Trigger:** the next change to `platform/shared/read/**`, or the phase gate,
+whichever is first. **Ruled out:** treating the dashboard fixture typecheck as the guard — it
+belongs to a lane that may legitimately delete it.
+
+### The read API reports `0` where it cannot yet answer, having just argued the opposite case for a sibling field
+
+**Source:** the wave 4 gate validator, finding F3. `entityKindOf` in
+`platform/api/src/telemetry/event-mapping.ts` returns `null` for all five of the event types this
+segment introduced — `decision.recorded`, `decision.outcome_attested`, `model_call.recorded`,
+`tool_call.recorded` and `error.recorded` — so every one is `EVENT_TYPE_NOT_INGESTIBLE`. The SDK
+emits them and the read model can represent the resulting rows; nothing stores either.
+
+The consequence is a reporting asymmetry inside one packet. `GET /v1/runs/:id/summary` reports
+`modelCallCount: 0` and `GET /v1/runs/:id` reports `decisions: []` for every run, while the same
+summary deliberately refuses to report `droppedTelemetryEventCount: 0` on the argument that the
+wire cannot answer it and a plausible wrong number is worse than a null. Both fields are in the
+same position; only one is honest about it.
+
+**Why deferred:** the ingest write path is unowned in the graph and already filed (see the entry
+from the wave 2 gate). This entry is not a second copy of that gap — it is the claim the read
+surface makes while the gap is open, which outlives whoever closes the write path.
+
+**Trigger:** whichever packet takes the entity ingest write path; it must decide per field
+whether an empty read means "none happened" or "not answerable", and the phase gate should see
+the asymmetry rather than inherit it. **Ruled out:** silently making the counts nullable across
+the board, which would push the same undecided question onto every consumer.
