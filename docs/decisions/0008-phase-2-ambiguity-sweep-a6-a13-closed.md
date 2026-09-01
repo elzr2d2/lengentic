@@ -120,4 +120,4 @@ databases.
 - A-11: the Phase 3 Playground compiles against the public entry; a rename breaks it loudly.
 - A-12: a Phase 2 SDK test records a circular payload without throwing; absence of that
   test leaves `MVP_PLAN_V3.md:848` unbound and is a RED at the phase gate.
-- A-13: `p2.sdk-injection`'s own acceptance criteria, then Phase 3's byte-identical check.
+- A-13: `p2.sdk-injection`'s own Phase 2 acceptance criteria, then Phase 3's byte-identical check.

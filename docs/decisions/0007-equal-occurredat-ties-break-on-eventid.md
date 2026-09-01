@@ -12,8 +12,8 @@ Round 1's four gaps are `docs/decisions/0005-phase-2-wire-contract-gaps.md`; rou
 **Decided by the coordinator under `/autopilot`, not by the human.** Trigger 3 was tested and did
 not fire: a preference is inferable from the approved plan, and the residual freedom is one
 comparator inside one pure function. It is recorded here rather than left in a checkpoint because
-`p2.merge-rules`, `p2.ingest-endpoint` and every Phase 4 consumer inherit the ordering semantics.
-Cheap to overturn — see Detection.
+the Phase 2 nodes `p2.merge-rules` and `p2.ingest-endpoint`, and every Phase 4 consumer, inherit
+the ordering semantics. Cheap to overturn — see Detection.
 
 ## Context
 

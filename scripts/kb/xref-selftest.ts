@@ -12,13 +12,16 @@ import {
   applyFixes,
   blockAt,
   blocksOf,
+  checkA,
   checkC,
   checkPartition,
   ignoreReason,
   isHistorical,
   lineOfIndex,
   normalize,
+  packetTokens,
   parseCitations,
+  phaseTokens,
   resolvePath,
 } from './xref.ts';
 import type { Graph, Node } from '../oracle.ts';
@@ -509,6 +512,80 @@ scenario(23, 'partition: missing segment, unknown §, and an unmapped cited § a
     ['p5.det-candidate (5a) cites §21, which segmentSections does not map'],
   );
   return a ?? b;
+});
+
+// ── check A: packet id vs phase/segment ────────────────────────────────────────────────
+
+const F2 = `- **\`pnpm lanes wave 5a\` now reports \`no outstanding work in phase 5a\`.** The one 5a
+  deliverable left is \`p5.spike-deleted\`, and deleting \`spike/\` is destructive — it is the only
+  on-disk record of the seven rows where the spike disagrees with the grid by design.`;
+
+scenario(
+  24,
+  'tokens: filenames and selftest examples are not packet ids; digits in ids are not phases',
+  () => {
+    const t =
+      'see p4.read-model.md, p4.read-model-builder.json, p1.debt.secrets.md, /p2.foo and p5.det-candidate';
+    const got = packetTokens(t).join(',');
+    const ph = phaseTokens(
+      'p5.det-candidate at the 5a-available gate, Phase 4, P7, 5 events, §5, v3, 1.5',
+    ).join(',');
+    return got === 'p5.det-candidate' && ph === '5a,4,7'
+      ? null
+      : `expected p5.det-candidate / 5a,4,7 — got ${got} / ${ph}`;
+  },
+);
+
+scenario(
+  25,
+  'F2: the b20de65 CLAUDE.md sentence is RED against a graph that puts the node in 5b',
+  () => {
+    const f = checkA('CLAUDE.md', F2, G, 'RED');
+    return f.length === 1 &&
+      /p5\.spike-deleted is 5\/5b but this block says 5a/.test(f[0]?.message ?? '')
+      ? null
+      : `expected one RED naming 5a, got ${JSON.stringify(f)}`;
+  },
+);
+
+scenario(26, 'a contrast sentence, a bare phase, and a fenced sample are green', () => {
+  const ok = [
+    'p5.spike-deleted is 5b, not 5a — the graph now says so.',
+    'p5.spike-deleted belongs to Phase 5.',
+    '```\npnpm oracle packet p5.spike-deleted   # 5a\n```',
+  ].join('\n\n');
+  const f = checkA('x.md', ok, G, 'RED');
+  return f.length === 0 ? null : `expected none, got ${f.map((x) => x.message).join(' | ')}`;
+});
+
+scenario(27, 'an unknown packet id is RED; a historical block is skipped', () => {
+  const f = checkA(
+    'x.md',
+    'p2.run-liveness ships in Phase 2.\n\nAt 8ce66d5, p5.spike-deleted read as 5a.',
+    G,
+    'RED',
+  );
+  return f.length === 1 && /p2\.run-liveness names no node/.test(f[0]?.message ?? '')
+    ? null
+    : `expected one unknown-node RED, got ${JSON.stringify(f)}`;
+});
+
+scenario(28, 'a report-only source yields WARN, never RED', () => {
+  const f = checkA('BACKLOG.md', F2, G, 'WARN');
+  return f.length === 1 && f[0]?.severity === 'WARN'
+    ? null
+    : `expected one WARN, got ${JSON.stringify(f)}`;
+});
+
+// Live-corpus false positive found by the first `pnpm kb xref` run with Check A active:
+// `p5.spike-deleted.note` names the node's *note field*, not a packet, and was RED twice as
+// "names no node in graph.json". Guards both directions — the field reference must vanish and
+// the genuine dotted node id must survive, or the fix would buy green by recognising less.
+scenario(29, 'a graph field reference is not a packet id, but a real dotted slug still is', () => {
+  const t =
+    'fix `p5.spike-deleted.note`; Check B reads p5.det-candidate.title; p1.debt.secrets is a node';
+  const got = packetTokens(t).join(',');
+  return got === 'p1.debt.secrets' ? null : `expected only p1.debt.secrets — got ${got}`;
 });
 
 // ── report ────────────────────────────────────────────────────────────────────────────

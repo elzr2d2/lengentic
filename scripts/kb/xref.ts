@@ -480,13 +480,63 @@ export function checkPartition(graph: Graph, sectionExists: (s: string) => boole
   return out;
 }
 
-export function checkA(
-  _file: string,
-  _text: string,
-  _graph: Graph,
-  _severity: Severity,
-): Finding[] {
-  return []; // filled in Task 7
+// ── check A ───────────────────────────────────────────────────────────────────────────
+
+// A dotted part may not be a file extension (`p4.read-model.md`) nor a graph *field* name
+// (`p5.spike-deleted.note`, `p5.det-candidate.title`) — both are references to something other
+// than a packet, and a field reference is Check B's domain, not Check A's. Real dotted slugs
+// (`p1.debt.secrets`, `p1.debt.precommit`) must keep parsing, so the exclusion is a named list,
+// not a ban on a second dot.
+const PACKET =
+  /(?<![\w/.])p(\d)\.([a-z0-9-]+(?:\.(?!(?:md|json|ts|note|title)\b)[a-z0-9-]+)*)\b(?![\w-]*(?:\.[\w-]|-builder|-blocked|-design))/g;
+const SEGMENT = /\b(\d)(a|b)\b/g;
+const PHASE = /\b(?:[Pp]hase\s+|P)(\d)\b/g;
+
+export function packetTokens(text: string): string[] {
+  return [...text.matchAll(PACKET)].map((m) => `p${m[1]}.${m[2]}`);
+}
+
+export function phaseTokens(text: string): string[] {
+  const t = text.replace(PACKET, ' '); // a digit inside a packet id is not a phase
+  const out = [...t.matchAll(SEGMENT)].map((m) => `${m[1]}${m[2]}`);
+  out.push(...[...t.matchAll(PHASE)].map((m) => m[1] ?? ''));
+  return [...new Set(out)];
+}
+
+/**
+ * A block that restates a packet's phase must restate it correctly. Naming the node's own
+ * phase or segment anywhere in the block is enough — "5b, not 5a" is a contrast, not a
+ * stale copy. Fenced blocks are code samples; historical blocks are history.
+ */
+export function checkA(file: string, text: string, graph: Graph, severity: Severity): Finding[] {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n] as const));
+  const out: Finding[] = [];
+  for (const b of blocksOf(text)) {
+    if (b.fenced || isHistorical(b.text)) continue;
+    const packets = [...new Set(packetTokens(b.text))];
+    if (packets.length === 0) continue;
+    const phases = phaseTokens(b.text);
+    for (const id of packets) {
+      const n = byId.get(id);
+      if (!n) {
+        out.push(finding('A', severity, file, b.line, `${id} names no node in graph.json`));
+        continue;
+      }
+      if (phases.length === 0) continue;
+      const own = new Set([String(n.phase), segmentOf(id, graph) ?? String(n.phase)]);
+      if (phases.some((p) => own.has(p))) continue;
+      out.push(
+        finding(
+          'A',
+          severity,
+          file,
+          b.line,
+          `${id} is ${[...own].join('/')} but this block says ${phases.join(', ')}`,
+        ),
+      );
+    }
+  }
+  return out;
 }
 export function checkB(_graph: Graph, _graphText: string): Finding[] {
   return []; // filled in Task 8

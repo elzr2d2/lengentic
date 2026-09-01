@@ -1851,8 +1851,8 @@ Run: `pnpm oracle status`
 Expected: `+ p5.spike-deleted … (gated: after 4)` and `+ p5.rec-persistence … (gated: after 4)`;
 `p4.attestation` carries no annotation.
 
-Run: `pnpm oracle packet p5.det-candidate` → the brief, exit 0. Then edit `graph.json` to make
-its title `… §21 output` (drop "is 5b"), run again:
+Run: `pnpm oracle packet p5.det-candidate` (a 5a node) → the brief, exit 0. Then edit
+`graph.json` to make its title `… §21 output` (drop "is 5b"), run again:
 
 ```
 # REFUSED — the brief for p5.det-candidate disagrees with the graph
