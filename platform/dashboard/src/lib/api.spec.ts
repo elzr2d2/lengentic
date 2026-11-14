@@ -29,7 +29,7 @@ function stubFetch(status: number, body: string): void {
 }
 
 async function renderStatusPage(): Promise<string> {
-  const element = (await StatusPage()) as ReactElement;
+  const element = (await StatusPage({ searchParams: Promise.resolve({}) })) as ReactElement;
   return renderToStaticMarkup(element);
 }
 
