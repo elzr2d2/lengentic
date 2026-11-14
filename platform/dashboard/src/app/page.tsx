@@ -4,6 +4,7 @@ import type { RunSummaryView } from '@lengentic/shared/read';
 import { fetchHealth, type HealthResult } from '@/lib/api';
 import { fetchRecommendations } from '@/lib/recommendations-api';
 import { fetchRunList } from '@/lib/runs-api';
+import { buildOpportunities, type Opportunity } from '@/lib/opportunities';
 import {
   computeKpis,
   recentFailedRuns,
@@ -68,15 +69,12 @@ export default async function HomePage({ searchParams }: Props) {
         </Card>
 
         <Card
-          title="Recommendations"
+          title="Improve your agents"
           className="c5"
-          aside={<Link href="/recommendations">Review &rarr;</Link>}
+          aside={<Link href="/recommendations">Recommendations &rarr;</Link>}
         >
-          {recStatuses ? (
-            <p className="value">
-              {kpis.openRecommendations} open · {recStatuses.length - kpis.openRecommendations}{' '}
-              dismissed
-            </p>
+          {runList && recs.kind === 'ok' ? (
+            <Improve opportunities={buildOpportunities(runList, recs.recommendations)} />
           ) : (
             <Unavailable />
           )}
@@ -212,6 +210,49 @@ function Kpi({
       )}
       <span className="kpi-hint">{hint}</span>
     </Link>
+  );
+}
+
+const IMPROVE_SHOWN = 3;
+
+function Improve({ opportunities }: { opportunities: Opportunity[] }) {
+  if (opportunities.length === 0) {
+    return <p className="muted">Nothing to fix: no failed runs and no open recommendations.</p>;
+  }
+  const rest = opportunities.length - IMPROVE_SHOWN;
+  return (
+    <>
+      <ul className="improve">
+        {opportunities.slice(0, IMPROVE_SHOWN).map((op) => (
+          <li key={`${op.workflowName}@${op.workflowVersion}`}>
+            <b>{op.proposedChange}</b>
+            <span className="muted">
+              {op.workflowName}
+              {op.workflowVersion && ` v${op.workflowVersion}`} · {op.failedRunIds.length} failed
+              run{op.failedRunIds.length === 1 ? '' : 's'} · {op.recommendations.length}{' '}
+              recommendation{op.recommendations.length === 1 ? '' : 's'}
+            </span>
+            <span className="links">
+              {op.failedRunIds[0] && (
+                <Link href={`/runs/${encodeURIComponent(op.failedRunIds[0])}`}>
+                  Evidence &rarr;
+                </Link>
+              )}
+              {op.recommendations.length > 0 && (
+                <Link href="/recommendations">
+                  Counterexamples (
+                  {op.recommendations.reduce((n, r) => n + r.counterexampleCount, 0)}) &rarr;
+                </Link>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted">
+        {opportunities.length} opportunit{opportunities.length === 1 ? 'y' : 'ies'}
+        {rest > 0 && ` · ${rest} more not shown`}
+      </p>
+    </>
   );
 }
 

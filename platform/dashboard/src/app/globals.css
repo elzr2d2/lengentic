@@ -932,3 +932,25 @@ details td {
     transition: none !important;
   }
 }
+.improve {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.improve li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+.improve li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.improve .links {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.8125rem;
+}

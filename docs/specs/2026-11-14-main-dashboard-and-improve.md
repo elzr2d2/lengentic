@@ -1,6 +1,6 @@
 # Main dashboard + Improve (Plan & run)
 
-Status: DRAFT — waiting for El's approval. Date: 2026-11-14.
+Status: APPROVED (El, 2026-11-14). Phase 1 + 2 shipped on `feat/main-dashboard`. Date: 2026-11-14.
 UX input: [`docs/research/2026-11-14-dashboard-ux-codex.md`](../research/2026-11-14-dashboard-ux-codex.md) (Codex review).
 Model: arms-os `tools/dashboard/template.html` + `skills/improve-harness`.
 
@@ -35,7 +35,7 @@ Each step ≈15 min, has a check, and is verified before the next.
 
 ### Phase 2 — Improve card (still read-only)
 
-6. API `GET /v1/improve/opportunities`: groups failed runs + open recommendations by workflow into rows
+6. ~~API `GET /v1/improve/opportunities`~~ Shipped as a pure dashboard function (`src/lib/opportunities.ts`) + Next route `GET /api/improve/opportunities` — no new API wire contract needed, it only joins two existing reads: groups failed runs + open recommendations by workflow into rows
    (proposed change, workflow, failed-run count, linked recommendation, evidence + counterexample links). Check: API test.
 7. Improve card shows top 3 + "more". Check: render test.
 

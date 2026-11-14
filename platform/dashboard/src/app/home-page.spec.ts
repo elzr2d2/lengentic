@@ -72,7 +72,30 @@ describe('home dashboard', () => {
     vi.mocked(fetchRecommendations).mockResolvedValue({
       kind: 'ok',
       hasMore: false,
-      recommendations: [{ status: 'OPEN' }, { status: 'DISMISSED' }] as never,
+      recommendations: [
+        {
+          id: 'k1',
+          status: 'OPEN',
+          groupKey: {
+            workflowName: 'research',
+            workflowVersion: '3',
+            decisionType: 'pick_tool',
+            contextKeyVersion: 'v1',
+          },
+          counterexamples: [],
+        },
+        {
+          id: 'k2',
+          status: 'DISMISSED',
+          groupKey: {
+            workflowName: 'research',
+            workflowVersion: '3',
+            decisionType: 'route',
+            contextKeyVersion: 'v1',
+          },
+          counterexamples: [],
+        },
+      ] as never,
     });
 
     const html = await render();
@@ -87,6 +110,9 @@ describe('home dashboard', () => {
     expect(html).toContain('checkout');
     expect(html).toContain('Runs per day');
     expect(html).toContain('API healthy');
+    expect(html).toContain('Improve your agents');
+    expect(html).toContain('Investigate 1 failed run');
+    expect(html).toContain('Make the &quot;pick_tool&quot; decision deterministic');
   });
 
   it('says Unavailable, never 0, when the runs API is down', async () => {
@@ -119,5 +145,6 @@ describe('home dashboard', () => {
 
     expect(html).toContain('No runs yet');
     expect(html).toContain('No failed runs');
+    expect(html).toContain('Nothing to fix');
   });
 });
