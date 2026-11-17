@@ -203,6 +203,10 @@ model IngestedEvent {
   /// value the caller controls rather than a second clock the merge has to reconcile).
   receivedAt DateTime @db.Timestamptz(3)
 
+  /// The accepted event as validated and sanitized at the wire (ADR 0018 follow-up). Null for
+  /// rows written before this column existed; no backfill.
+  payload Json?
+
   /// Composite PK doubles as the ADR 0005 §2 uniqueness constraint — one index serves both
   /// "is this a duplicate" (equality lookup) and "no two rows for the same (runId, eventId)"
   /// (the constraint itself), so no separate `@@unique` is needed.

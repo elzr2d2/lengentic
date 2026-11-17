@@ -157,6 +157,8 @@ export class TelemetryRepository {
     ) => {
       state: EntityMergeState | undefined;
       newlyIngestedEventIds: readonly string[];
+      /** Accepted event payloads by eventId; stored on the ledger row. */
+      payloads?: ReadonlyMap<string, unknown>;
       value: T;
     },
   ): Promise<T> {
@@ -165,7 +167,7 @@ export class TelemetryRepository {
       const existing =
         kind === 'run' ? await loadRunWith(tx, entityId) : await loadStepWith(tx, entityId);
       const alreadyIngested = await loadIngestedEventIds(tx, runId, eventIds);
-      const { state, newlyIngestedEventIds, value } = fold(existing, alreadyIngested);
+      const { state, newlyIngestedEventIds, payloads, value } = fold(existing, alreadyIngested);
       if (state !== undefined) {
         if (kind === 'run') {
           await saveRunWith(tx, entityId, state);
@@ -189,7 +191,13 @@ export class TelemetryRepository {
         if (kind === 'step') {
           await touchRunLiveness(tx, runId, new Date(receivedAt));
         }
-        await recordIngestedEvents(tx, runId, newlyIngestedEventIds, new Date(receivedAt));
+        await recordIngestedEvents(
+          tx,
+          runId,
+          newlyIngestedEventIds,
+          new Date(receivedAt),
+          payloads,
+        );
       }
       return value;
     });
@@ -377,9 +385,15 @@ async function recordIngestedEvents(
   runId: string,
   eventIds: readonly string[],
   receivedAt: Date,
+  payloads?: ReadonlyMap<string, unknown>,
 ): Promise<void> {
   await client.ingestedEvent.createMany({
-    data: eventIds.map((eventId) => ({ eventId, runId, receivedAt })),
+    data: eventIds.map((eventId) => {
+      const payload = payloads?.get(eventId);
+      return payload === undefined
+        ? { eventId, runId, receivedAt }
+        : { eventId, runId, receivedAt, payload: toJsonInput(payload) };
+    }),
     skipDuplicates: true,
   });
 }

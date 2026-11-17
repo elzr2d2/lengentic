@@ -609,6 +609,7 @@ export class TelemetryService {
             let state = existing;
             const seen = new Set(alreadyIngested);
             const newlyIngestedEventIds: string[] = [];
+            const payloads = new Map<string, unknown>();
             const outcomes: { index: number; result: IngestResult }[] = [];
 
             for (const { index, event } of group.items) {
@@ -618,11 +619,12 @@ export class TelemetryService {
               }
               seen.add(event.eventId);
               newlyIngestedEventIds.push(event.eventId);
+              payloads.set(event.eventId, event);
               state = mergeEvent(state, toMergeEvent(event, receivedAt));
               outcomes.push({ index, result: { eventId: event.eventId, status: 'ACCEPTED' } });
             }
 
-            return { state, newlyIngestedEventIds, value: outcomes };
+            return { state, newlyIngestedEventIds, payloads, value: outcomes };
           },
         );
       } catch (error) {

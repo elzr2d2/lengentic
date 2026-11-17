@@ -53,3 +53,10 @@ first reader: text search, time range, facets and a histogram across every event
   (`platform/shared/schema/**`) does not change.
 - Ingest does one more insert per accepted event.
 - The harness JSONL import (`source = harness`, no `runId`) needs no migration later.
+
+## Addendum 2026-11-17
+
+`IngestedEvent` now also has a nullable `payload jsonb` (run/step events only; null for older
+rows). Added on explicit instruction, so decision 1 ("`IngestedEvent` is unchanged") no longer
+holds. `LogEvent` is still the planned search table; this column is a cheap interim and may be
+dropped once `LogEvent` ships. Needs El's confirmation.
