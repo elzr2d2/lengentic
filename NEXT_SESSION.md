@@ -21,6 +21,17 @@ You are working in `C:\CODE\lengentic` only. Do not edit `C:\CODE\arms-os`. Anot
   - The dashboard theme (`platform/dashboard/src/app/globals.css`) has calm colors, but `main { max-width: 44rem }` and large padding. The run page (`app/runs/[id]/page.tsx`) is 8 stacked cards.
   - The code comments are very long (for example `playground/cli/happy-path.ts`). New code should use short comments, and the long reasoning goes in ADRs.
 
+## Status 2026-11-17 (read first)
+
+- Phase A is done and committed on branch `chore/wip-2026-11-14` (8343d23): README port fix, quick start first,
+  SDK wrappers + tests, ADR 0017 (option A: bundle `shared`). `pnpm gates` green.
+- `feat/ingested-event-payload` (96b83c2): `IngestedEvent.payload jsonb` + migration + ingest + integration test.
+  Based on the WIP branch. Conflicts with ADR 0018 decision 1; see addendum.
+- `docs/log-explorer-plan` (this branch): `docs/specs/log-explorer-plan.md`, autopilot close-out note.
+- Nothing is pushed or merged. Resume: ask El to review/merge in order wip -> payload -> docs, then decide A or B in
+  the plan, then start Phase B step 1. Do not build Phase B before that OK.
+- Not re-observed: `docker compose up` image build from scratch (stack was already running; arms-os reads it).
+
 ## Phase A: quick wins (do first)
 
 1. Fix the port in the SDK README. Check every other `3000`/`3001` mention in the docs. Done when: `grep -rn "localhost:300" --include=*.md` shows only correct ports.
