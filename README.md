@@ -10,6 +10,65 @@
 Observe  →  Store  →  Analyze  →  Recommend
 ```
 
+## Quick start
+
+Requires **Node 24** (`.nvmrc`; 22.13+ works), **pnpm 10+**, and **Docker**.
+
+```bash
+git clone <repository>
+cd <repository>
+cp .env.example .env
+pnpm install
+docker compose up -d --wait
+pnpm playground:happy-path
+```
+
+A Run appears in the Dashboard at <http://localhost:3000/runs>.
+
+To emit your own Run, see [`platform/telemetry-sdk/README.md`](platform/telemetry-sdk/README.md#usage).
+
+`docker compose up -d --wait` builds the images, starts Postgres, applies the committed
+migrations in a one-shot `migrate` service, then starts the API and Dashboard. `--wait` returns
+once they are healthy. Drop `-d --wait` to follow the logs in the foreground.
+
+| Service   | URL                            | What it shows                               |
+| --------- | ------------------------------ | ------------------------------------------- |
+| Dashboard | <http://localhost:3000>        | Platform status, Runs, Recommendations      |
+| API       | <http://localhost:3001/health> | `200` healthy, `503` degraded               |
+| Postgres  | `localhost:5432`               | user, password and database all `lengentic` |
+| `migrate` | —                              | one-shot; applies migrations and exits      |
+
+```bash
+curl -fsS http://localhost:3001/health
+docker compose down          # add -v to drop the database volume
+```
+
+The API's health check is gated on a reachable database, so a healthy API means
+API-to-PostgreSQL connectivity works. Playground commands send telemetry to
+`http://localhost:3001`; set `PLAYGROUND_ENDPOINT` to point them elsewhere.
+
+### No Docker? The thesis spike
+
+```bash
+pnpm spike       # no Docker, no database, no network
+```
+
+Ten hand-written decision groups run through the five safety gates; seven of ten produce
+nothing, each naming the gates that suppressed it. See [`spike/README.md`](spike/README.md).
+
+### Run the services locally against Postgres in Docker
+
+```bash
+docker compose up -d --wait postgres
+export DATABASE_URL='postgresql://lengentic:lengentic@localhost:5432/lengentic?schema=public'
+pnpm db:migrate
+pnpm dev
+```
+
+`DATABASE_URL` must be in the shell: each package runs from its own directory, so the API does
+not read the repository-root `.env`, and it validates its environment at boot. In PowerShell,
+`$env:DATABASE_URL = '...'`.
+
 ## The differentiator: G2, the context-diversity gate
 
 Ten runs of the same situation and ten runs of ten different situations are indistinguishable
@@ -110,63 +169,6 @@ What LenGentic cannot tell you, and what it does not do.
   integration or cloud deployment (`MVP_PLAN_V3.md` §26).
 - **The Playground is simulated.** Its agents and providers are mocks that emit telemetry
   through the SDK. The platform runs correctly with `playground/` deleted.
-
-## Quick start
-
-Requires **Node 24** (`.nvmrc`; 22.13+ works), **pnpm 10+**, and **Docker**.
-
-```bash
-git clone <repository>
-cd <repository>
-cp .env.example .env
-pnpm install
-docker compose up -d --wait
-pnpm playground:happy-path
-```
-
-A Run appears in the Dashboard at <http://localhost:3000/runs>.
-
-`docker compose up -d --wait` builds the images, starts Postgres, applies the committed
-migrations in a one-shot `migrate` service, then starts the API and Dashboard. `--wait` returns
-once they are healthy. Drop `-d --wait` to follow the logs in the foreground.
-
-| Service   | URL                            | What it shows                               |
-| --------- | ------------------------------ | ------------------------------------------- |
-| Dashboard | <http://localhost:3000>        | Platform status, Runs, Recommendations      |
-| API       | <http://localhost:3001/health> | `200` healthy, `503` degraded               |
-| Postgres  | `localhost:5432`               | user, password and database all `lengentic` |
-| `migrate` | —                              | one-shot; applies migrations and exits      |
-
-```bash
-curl -fsS http://localhost:3001/health
-docker compose down          # add -v to drop the database volume
-```
-
-The API's health check is gated on a reachable database, so a healthy API means
-API-to-PostgreSQL connectivity works. Playground commands send telemetry to
-`http://localhost:3001`; set `PLAYGROUND_ENDPOINT` to point them elsewhere.
-
-### No Docker? The thesis spike
-
-```bash
-pnpm spike       # no Docker, no database, no network
-```
-
-Ten hand-written decision groups run through the five safety gates; seven of ten produce
-nothing, each naming the gates that suppressed it. See [`spike/README.md`](spike/README.md).
-
-### Run the services locally against Postgres in Docker
-
-```bash
-docker compose up -d --wait postgres
-export DATABASE_URL='postgresql://lengentic:lengentic@localhost:5432/lengentic?schema=public'
-pnpm db:migrate
-pnpm dev
-```
-
-`DATABASE_URL` must be in the shell: each package runs from its own directory, so the API does
-not read the repository-root `.env`, and it validates its environment at boot. In PowerShell,
-`$env:DATABASE_URL = '...'`.
 
 ## The demo
 

@@ -16,6 +16,7 @@ import { buildEnvelope, checkEnvelope } from './events';
 import {
   createRun,
   recordAttestation,
+  withRun,
   type CrossProcessAttestOutcomeInput,
   type EventRecorder,
   type RunHandle,
@@ -72,6 +73,11 @@ export interface TelemetryStats {
 
 export interface TelemetryClient {
   startRun(input: StartRunInput): RunHandle;
+  /**
+   * Starts a run, runs `fn` with it, completes it COMPLETED on return or FAILED on a
+   * throw/rejection. Returns or re-throws exactly what `fn` does.
+   */
+  withRun<T>(input: StartRunInput, fn: (run: RunHandle) => T): T;
   /**
    * §14's cross-process attestation: "any process, hours later". Needs no live Run or Step
    * handle — the ids the caller persisted are the whole correlation. Idempotent by
@@ -209,6 +215,14 @@ class Client implements TelemetryClient, EventRecorder {
 
   startRun(input: StartRunInput): RunHandle {
     return createRun(this, input);
+  }
+
+  withRun<T>(input: StartRunInput, fn: (run: RunHandle) => T): T {
+    return withRun(this.startRun(input), fn);
+  }
+
+  now(): Date {
+    return this.config.clock.now();
   }
 
   attestOutcome(

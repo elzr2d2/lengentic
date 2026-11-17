@@ -7,6 +7,7 @@ import type {
 } from '@lengentic/shared';
 
 import type { PayloadSafety } from './payload-safety';
+import { errorFields, settle } from './wrappers';
 
 export interface StartRunInput {
   readonly workflowName: string;
@@ -170,6 +171,13 @@ export interface StepHandle {
    * `rawContext` here, before enqueue, for the same reason it does for tool IO.
    */
   recordDecision(input: RecordDecisionInput): DecisionHandle;
+  /** Child step around `fn`. See `RunHandle.withStep`. */
+  withStep<T>(input: StartStepInput, fn: (step: StepHandle) => T): T;
+  /**
+   * Wraps a tool function: each call records one tool call (args as input, return value as
+   * output, SDK-clock timing). Returns or re-throws exactly what `fn` does.
+   */
+  wrapTool<A extends unknown[], R>(toolName: string, fn: (...args: A) => R): (...args: A) => R;
   complete(input?: CompleteInput): void;
 }
 
@@ -177,6 +185,12 @@ export interface RunHandle {
   readonly runId: string;
   /** A top-level step: `parentStepId` is null, which §12 reads as "root". */
   startStep(input: StartStepInput): StepHandle;
+  /**
+   * Starts a step, runs `fn` with it, completes it when `fn` returns (or its promise
+   * resolves). On a throw or rejection: records the error, completes FAILED, re-throws the
+   * same error. Returns the host's value unchanged.
+   */
+  withStep<T>(input: StartStepInput, fn: (step: StepHandle) => T): T;
   complete(input?: CompleteInput): void;
 }
 
@@ -193,6 +207,8 @@ export interface EventRecorder {
   ): void;
   nextId(): string;
   noteIgnoredCompletion(entityId: string): void;
+  /** The injected clock; `wrapTool` times calls with it. */
+  now(): Date;
   /** §15's one shared client-side safe serializer, resolved from config. */
   readonly safety: PayloadSafety;
 }
@@ -248,15 +264,63 @@ function createStep(
     ...metadataOf(recorder, input),
   });
 
-  return {
+  const step: StepHandle = {
     stepId,
     runId,
     startStep: (child) => createStep(recorder, runId, stepId, child),
+    withStep: (child, fn) => withStep(step.startStep(child), fn),
+    wrapTool: (toolName, fn) => wrapTool(recorder, step, toolName, fn),
     recordToolCall: (call) => recordToolCall(recorder, runId, stepId, call),
     recordModelCall: (call) => recordModelCall(recorder, runId, stepId, call),
     recordError: (failure) => recordError(recorder, runId, stepId, failure),
     recordDecision: (decision) => recordDecision(recorder, runId, stepId, decision),
     complete: createCompleter(recorder, 'step.completed', stepId, runId),
+  };
+  return step;
+}
+
+function withStep<T>(step: StepHandle, fn: (step: StepHandle) => T): T {
+  return settle(
+    () => fn(step),
+    (outcome) => {
+      if (outcome.ok) {
+        step.complete();
+        return;
+      }
+      step.recordError(errorFields(outcome.error));
+      step.complete({ status: 'FAILED' });
+    },
+  );
+}
+
+function wrapTool<A extends unknown[], R>(
+  recorder: EventRecorder,
+  step: StepHandle,
+  toolName: string,
+  fn: (...args: A) => R,
+): (...args: A) => R {
+  return (...args: A): R => {
+    let startedAt: Date | undefined;
+    try {
+      startedAt = recorder.now();
+    } catch {
+      // No start time, no record; the host call still runs.
+    }
+    return settle(
+      () => fn(...args),
+      (outcome) => {
+        if (startedAt === undefined) return;
+        step.recordToolCall({
+          toolName,
+          input: args.length === 1 ? args[0] : args,
+          output: outcome.ok ? outcome.value : undefined,
+          startedAt,
+          completedAt: recorder.now(),
+          success: outcome.ok,
+          ...(outcome.ok ? {} : { error: errorFields(outcome.error).message }),
+        });
+      },
+    );
   };
 }
 
@@ -415,9 +479,19 @@ export function createRun(recorder: EventRecorder, input: StartRunInput): RunHan
     ...metadataOf(recorder, input),
   });
 
-  return {
+  const run: RunHandle = {
     runId,
     startStep: (step) => createStep(recorder, runId, null, step),
+    withStep: (step, fn) => withStep(run.startStep(step), fn),
     complete: createCompleter(recorder, 'run.completed', runId, runId),
   };
+  return run;
+}
+
+/** `TelemetryClient.withRun`: same contract as `withStep`, one level up. */
+export function withRun<T>(run: RunHandle, fn: (run: RunHandle) => T): T {
+  return settle(
+    () => fn(run),
+    (outcome) => run.complete(outcome.ok ? {} : { status: 'FAILED' }),
+  );
 }

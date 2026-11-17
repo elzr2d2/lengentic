@@ -5130,3 +5130,34 @@ exclude, precommit playground, plan §10 record) were repaired in the gate-repai
 - V3-F3: mis-tagged; `.nvmrc` = 24, not 26.
 - SC-3: failure-routing evidence is Aug-2026 against the pre-nine-agent harness; re-run a seeded-defect routing test.
 - Dashboard render at HEAD and Node 24 run of T5 were not re-observed.
+
+## Usability pass, Phase A (2026-11-14)
+
+### Implement ADR 0017 option A: bundle `shared` into the SDK build [sdk.packaging]
+
+**Trigger:** before the first external install of `@lengentic/telemetry-sdk`.
+
+- Add a bundler (tsup/tsdown) that inlines `@lengentic/shared` into `dist/` and `.d.ts`; `zod` stays a dependency.
+- Add a check: `pnpm pack` → install into a temp dir → `import { createTelemetryClient }` runs.
+- Registry, scope and provenance are a separate decision.
+
+### Fresh `docker compose up` on a clean checkout not re-observed [docs.quickstart]
+
+**Trigger:** next time the local stack can be torn down (arms-os reads it).
+
+- 2026-11-14: README quick start verified on a clean clone (install, `playground:happy-path`, run visible on `/runs`) against the already-running stack; image build from scratch was not re-run.
+
+## Log Explorer, Phase B (2026-11-14)
+
+### Import harness JSONL into `/logs` [logs.harness-import]
+
+**Trigger:** after `/logs` ships. ADR 0018 reserves `source = harness`; no migration needed.
+
+- One command loads `.artifacts/telemetry/events.jsonl` (`scripts/lib/log.ts`) into `LogEvent`.
+
+### `LogEvent` retention and backfill [logs.retention]
+
+**Trigger:** first time `LogEvent` size matters, or someone needs pre-migration runs in `/logs`.
+
+- `db:prune --older-than <duration>` (ADR 0018 §8).
+- Optional backfill of `LogEvent` from Run/Step/ToolCall/Error/Decision/ModelCall rows (ADR 0018 §7).

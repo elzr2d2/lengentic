@@ -61,7 +61,7 @@ export interface TelemetryTransport {
 }
 
 export interface HttpTransportOptions {
-  /** Base URL of the API, e.g. `http://localhost:3000`. The §12 path is appended. */
+  /** Base URL of the API, e.g. `http://localhost:3001`. The §12 path is appended. */
   readonly endpoint: string;
   readonly apiKey?: string | undefined;
 }

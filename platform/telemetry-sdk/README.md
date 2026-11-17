@@ -14,7 +14,7 @@ dependency would make every consumer install a database client to send an event
 ```ts
 import { createTelemetryClient } from '@lengentic/telemetry-sdk';
 
-const telemetry = createTelemetryClient({ endpoint: 'http://localhost:3000' });
+const telemetry = createTelemetryClient({ endpoint: 'http://localhost:3001' });
 
 const run = telemetry.startRun({ workflowName: 'demo-workflow', workflowVersion: 'a1b2c3d' });
 const step = run.startStep({ name: 'execute', agentName: 'demo-agent', type: 'execute' });
@@ -31,6 +31,30 @@ requires it.
 
 `parentStepId` is never passed in. It is resolved structurally: `run.startStep()` is a root
 step (`null`), `step.startStep()` is a child of that step.
+
+### Wrappers
+
+Same events, no manual `complete()`:
+
+```ts
+const answer = await telemetry.withRun(
+  { workflowName: 'demo-workflow', workflowVersion: 'a1b2c3d' },
+  (run) =>
+    run.withStep({ name: 'execute', agentName: 'demo-agent', type: 'execute' }, async (step) => {
+      const search = step.wrapTool('search', (query: string) => fetchResults(query));
+      return search('cats');
+    }),
+);
+```
+
+- `telemetry.withRun(input, fn)` / `run.withStep(input, fn)` / `step.withStep(input, fn)`:
+  complete on return (or on the promise resolving). On a throw or rejection: `withStep`
+  records an `error.recorded`, both complete `FAILED`, and the same error is re-thrown.
+- `step.wrapTool(name, fn)` returns a function with `fn`'s signature. Each call records one
+  tool call: arguments as `input` (a single argument unwrapped), return value as `output`,
+  timing from the SDK clock, `success: false` plus the error message on a throw.
+- The host's value or error passes through unchanged. Telemetry failures inside a wrapper
+  are swallowed (see "Silent means silent").
 
 ## The seven properties, and where each one lives
 
@@ -149,7 +173,7 @@ to reconstruct a run.
 
 ```ts
 const telemetry = createTelemetryClient({
-  endpoint: 'http://localhost:3000',
+  endpoint: 'http://localhost:3001',
   // Runs BEFORE the shipped defaults, so it can inspect the original value and cannot
   // narrow the floor beneath it. A hook that throws yields `[REDACTED]`, never the original.
   redact: (value, path) => (path.endsWith('.ssn') ? '[MINE]' : value),
